@@ -48,6 +48,10 @@ float berat_lowpass = 0.0;
 const float target_berat = 29.411764705882;
 float berat_sesuai = target_berat;
 
+unsigned long offsetMillis = 0;
+unsigned long frozen_time = 0;
+unsigned long detik_full = 0;
+
 // =================== Prototipe Fungsi =====================
 void reset_device()
 {
@@ -259,6 +263,28 @@ void controlSystem()
         // digitalWrite(PIN_SSR_FAN, LOW);
     }
 
+    static uint8_t first_70_deg = false;
+    // if (not first_70_deg) {
+    //     offsetMillis = millis();
+    //     first_70_deg = true;
+    // }
+
+    static uint8_t prev_active = systemActive;
+
+    if (prev_active == 0 && systemActive == 1) {
+        first_70_deg = false;
+    }
+
+    if (prev_active == 1 && systemActive == 0) {
+        frozen_time = (millis() - offsetMillis) / 1000;
+    }
+
+    if (systemActive) {
+        detik_full = (millis() - offsetMillis) / 1000;
+    } else {
+        detik_full = frozen_time;
+    }
+
     if (systemActive) {
         if (berat_final <= berat_sesuai and normal) {
             // Serial.println("Berat di bawah 29.4 kg, sistem dimatikan.");
@@ -274,6 +300,11 @@ void controlSystem()
                 digitalWrite(PIN_SSR_BLOWER, HIGH);
                 statusSSR_BLOWER = 1;
             } else if (suhu_final >= setpoint_suhu + 1) {
+                if (not first_70_deg) {
+                    offsetMillis = millis();
+                    frozen_time = 0;
+                    first_70_deg = true;
+                }
                 // Serial.println("Suhu di atas 71 C, blower dimatikan.");
                 digitalWrite(PIN_SSR_BLOWER, LOW);
                 statusSSR_BLOWER = 0;
@@ -287,6 +318,8 @@ void controlSystem()
         statusSSR_BLOWER = 0;
         statusSSR_FAN = 0;
     }
+
+    prev_active = systemActive;
     return;
 }
 
@@ -313,6 +346,61 @@ void logger()
     write_float(kadar_air, 0x1008);
     write_data(relay_1, 0x1012);
     write_data(relay_2, 0x1016);
+
+    static uint8_t digit_1 = 0;
+    static uint8_t digit_2 = 0;
+    static uint8_t digit_3 = 0;
+    static uint8_t digit_4 = 0;
+    static uint8_t digit_5 = 0;
+    static uint8_t digit_6 = 0;
+
+    if (offsetMillis > 0) {
+        uint16_t detik = detik_full % 60;
+        uint16_t menit = (detik_full / 60) % 60;
+        uint16_t jam = (detik_full / 3600);
+
+        // Serial.println("========");
+        // Serial.println(millis());
+        // Serial.println(offsetMillis);
+        // Serial.println(offsetMillisStop);
+        // Serial.println(millis() - offsetMillis);
+        // Serial.println(millis() - offsetMillisStop);
+
+        digit_1 = detik % 10;
+        digit_2 = (detik / 10) % 10;
+        digit_3 = menit % 10;
+        digit_4 = (menit / 10) % 10;
+        digit_5 = jam % 10;
+        digit_6 = (jam / 10) % 10;
+
+        // uint8_t digit_1 = 1;
+        // uint8_t digit_2 = 2;
+        // uint8_t digit_3 = 3;
+        // uint8_t digit_4 = 4;
+        // uint8_t digit_5 = 5;
+        // uint8_t digit_6 = 6;
+
+        // Serial.println("=========");
+        // Serial.println(detik_full);
+        // Serial.println(detik);
+        // Serial.println(menit);
+        // Serial.println(jam);
+        // Serial.print(digit_6);
+        // Serial.print(digit_5);
+        // Serial.print(":");
+        // Serial.print(digit_4);
+        // Serial.print(digit_3);
+        // Serial.print(":");
+        // Serial.print(digit_2);
+        // Serial.println(digit_1);
+    }
+
+    write_data(digit_1, 0x3000);
+    write_data(digit_2, 0x3004);
+    write_data(digit_3, 0x3008);
+    write_data(digit_4, 0x3020);
+    write_data(digit_5, 0x3024);
+    write_data(digit_6, 0x3028);
 
     Serial.print(millis() / 1000);
     Serial.print(", ");
