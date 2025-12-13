@@ -449,7 +449,14 @@ void logger()
 
     Serial.print(millis() / 1000);
     Serial.print(", ");
-    Serial.print(berat_lowpass);
+    Serial.print(digit_6);
+    Serial.print(digit_5);
+    Serial.print(":");
+    Serial.print(digit_4);
+    Serial.print(digit_3);
+    Serial.print(":");
+    Serial.print(digit_2);
+    Serial.print(digit_1);
     Serial.print(", ");
     Serial.print(suhu_final, 2);
     Serial.print(", ");
