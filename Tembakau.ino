@@ -31,11 +31,15 @@ unsigned long lastDebounceStopTime = 0;
 const unsigned long debounceDelay = 50; // ms
 bool systemActive = false;
 float berat_final = 0.0;
+float berat_asli = 0.0;
 float suhu_final = 0.0;
+float suhu_lowpass = 0.0;
+float suhu_display = 0.0;
 const float setpoint_suhu = 60.0;
 uint8_t statusSSR_BLOWER = 0;
 uint8_t statusSSR_FAN = 0;
-float berat_sistem = 299;
+// float berat_sistem = 299;
+float berat_sistem = 541.9;
 
 uint8_t normal = false;
 const uint8_t waktu_averaging = 1; // menit
@@ -187,7 +191,26 @@ void getSensorPT100()
     float vRTD = ratio * VBIAS;
     float temperature = thermo.temperature(RNOMINAL, RREF);
 
-    suhu_final = (vRTD - 0.2437) / 0.0007 - 1;
+    float suhu = (vRTD - 0.2437) / 0.0007 - 1;
+
+    static float prev_suhu = suhu;
+    suhu_lowpass = lowPassFilter(suhu, prev_suhu, 0.3);
+    prev_suhu = suhu;
+
+    // Serial.print("PT100 Resistance: ");
+    // Serial.print(resistance);
+    // Serial.print(" Ohm, Temperature: ");
+    // Serial.print(temperature);
+    // Serial.print(" C, Suhu Calculated: ");
+    // Serial.print(suhu);
+    // Serial.print(" C, Suhu Low-pass: ");
+    // Serial.println(suhu_lowpass);
+
+    suhu_final = suhu_lowpass;
+
+    if (suhu_final > 74.0) {
+        suhu_final = 74.0;
+    }
 
     // Serial.print("RTD: ");
     // Serial.print(suhu_final);
@@ -200,11 +223,12 @@ void getLoadCell()
 {
     float weight = scale.get_units(10);
     berat_final = -regress(weight) - berat_sistem;
+    berat_asli = -regress(weight);
     if (berat_final < 0)
         berat_final = 0;
 
     // Serial.print("Berat: ");
-    // Serial.print(berat_final, 2);
+    // Serial.print(berat_asli, 2);
     // Serial.println(" kg");
 
     berat_avg = getAveragingLoadCell(berat_final);
@@ -342,7 +366,7 @@ void logger()
     }
 
     write_float(suhu_final, 0x1000);
-    write_float(berat_sampling, 0x1004);
+    write_float(berat_lowpass, 0x1004);
     write_float(kadar_air, 0x1008);
     write_data(relay_1, 0x1012);
     write_data(relay_2, 0x1016);
@@ -402,26 +426,40 @@ void logger()
     write_data(digit_5, 0x3024);
     write_data(digit_6, 0x3028);
 
+    // Serial.print(millis() / 1000);
+    // Serial.print(", ");
+    // Serial.print(berat_final, 2);
+    // Serial.print(", ");
+    // Serial.print(berat_avg, 2);
+    // Serial.print(", ");
+    // Serial.print(berat_lowpass, 2);
+    // Serial.print(", ");
+    // Serial.print(berat_sampling, 2);
+    // Serial.print(", ");
+    // Serial.print(suhu_final, 2);
+    // Serial.print(", ");
+    // Serial.print(kadar_air, 2);
+    // Serial.print(" %");
+    // Serial.print(", ");
+    // Serial.print(statusSSR_BLOWER);
+    // Serial.print(", ");
+    // Serial.print(statusSSR_FAN);
+    // Serial.print(", ");
+    // Serial.println(berat_sesuai, 2);
+
     Serial.print(millis() / 1000);
     Serial.print(", ");
-    Serial.print(berat_final, 2);
-    Serial.print(", ");
-    Serial.print(berat_avg, 2);
-    Serial.print(", ");
-    Serial.print(berat_lowpass, 2);
-    Serial.print(", ");
-    Serial.print(berat_sampling, 2);
+    Serial.print(berat_lowpass);
     Serial.print(", ");
     Serial.print(suhu_final, 2);
     Serial.print(", ");
     Serial.print(kadar_air, 2);
-    Serial.print(" %");
     Serial.print(", ");
     Serial.print(statusSSR_BLOWER);
     Serial.print(", ");
     Serial.print(statusSSR_FAN);
     Serial.print(", ");
-    Serial.println(berat_sesuai, 2);
+    Serial.println(berat_lowpass, 2);
 }
 
 void setup()
@@ -443,7 +481,8 @@ void setup()
     scale.set_scale(calibration_factor);
     // scale.tare();
     delay(1000);
-    Serial.println("detik, berat asli (kg), berat rata-rata (kg), berat low-pass (kg), berat sampling (kg), suhu (C), kadar air (%), relay blower, relay fan, berat_final");
+    // Serial.println("detik, berat asli (kg), berat rata-rata (kg), berat low-pass (kg), berat sampling (kg), suhu (C), kadar air (%), relay blower, relay fan, berat_final");
+    Serial.println("detik, timer, temperatur (C), kadar air (%), blower, fan, berat (Kg)");
 }
 
 void loop()
